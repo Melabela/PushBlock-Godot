@@ -6,9 +6,12 @@ signal player_moved(step_count)
 
 const TILE_SIZE := 32.0
 const MOVE_STEPS := 6
+const COOLDOWN_STEPS := 3
 
 var bIsMoving := false
+var bIsCoolDown := false
 var nCurrStep := 0
+var nWaitStep := 0
 var move_per_step := Vector2.ZERO
 
 ## show in UI
@@ -50,13 +53,13 @@ func determine_collision_side(collision: KinematicCollision2D) -> Vector2:
 
 func get_input_dir() -> Vector2:
 	var dir := Vector2.ZERO
-	if Input.is_action_just_pressed("move_left"):
+	if Input.is_action_pressed("move_left"):
 		dir.x = -1
-	elif Input.is_action_just_pressed("move_right"):
+	elif Input.is_action_pressed("move_right"):
 		dir.x = +1
-	elif Input.is_action_just_pressed("move_up"):
+	elif Input.is_action_pressed("move_up"):
 		dir.y = -1
-	elif Input.is_action_just_pressed("move_down"):
+	elif Input.is_action_pressed("move_down"):
 		dir.y = +1
 	return dir
 
@@ -64,6 +67,8 @@ func get_input_dir() -> Vector2:
 func end_move() -> void:
 	bIsMoving = false
 	nCurrStep = 0
+	bIsCoolDown = true
+	nWaitStep = 0
 	move_per_step = Vector2.ZERO
 	collision_shape_2d.set_collision_box(velocity)
 
@@ -74,7 +79,12 @@ func increment_step_count() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if bIsMoving:
+	if bIsCoolDown:
+		## Do Not Move or Accept input in cooldown
+		nWaitStep += 1
+		if nWaitStep >= COOLDOWN_STEPS:
+			bIsCoolDown = false
+	elif bIsMoving:
 		nCurrStep += 1
 		var collision := move_and_collide(move_per_step)
 		if nCurrStep >= MOVE_STEPS:
@@ -94,6 +104,7 @@ func _physics_process(delta: float) -> void:
 				if collisionSide != Vector2.ZERO:
 					collideObject.receive_push(collisionSide)
 	else:
+		## Prepare next move, if neither of above states, and have input
 		var move_dir := get_input_dir()
 		if move_dir != Vector2.ZERO:
 			collision_shape_2d.set_collision_box(move_dir)
